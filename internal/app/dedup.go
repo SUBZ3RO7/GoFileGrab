@@ -21,7 +21,7 @@ const (
 )
 
 func (o options) dedupMode() dedupMode {
-	if o.dedup == "name" || (o.dedup == "auto" && o.preserve) {
+	if o.dedup == "name" || (o.dedup == "auto" && o.preserveNames()) {
 		return dedupName
 	}
 	return dedupAll

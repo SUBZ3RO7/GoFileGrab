@@ -16,7 +16,13 @@ type nameOptions struct {
 }
 
 func (o options) naming() nameOptions {
-	return nameOptions{preserve: o.preserve, keepPath: o.keepPath}
+	return nameOptions{preserve: o.preserveNames(), keepPath: o.keepPath}
+}
+
+// Source-aware names are the default. -p keeps the explicit form available;
+// --keep-path and --basename select the other two naming styles.
+func (o options) preserveNames() bool {
+	return o.preserve || (!o.basename && !o.keepPath)
 }
 
 // typeExtensions maps response types to an extension for names without one.

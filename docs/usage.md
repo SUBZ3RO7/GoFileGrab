@@ -1,15 +1,16 @@
 # Usage guide
 
 Download files by URL, or crawl a website for files with selected extensions.
-By default GoFileGrab saves the original basename. Use `-p` to prefix it with the
-hostname and URL path, so you can tell where each file came from.
+By default, GoFileGrab includes the hostname and URL path in each filename so
+you can tell where the file came from. Use `--basename` to save only the
+original filename.
 
 ```bash
 gofilegrab -u 'https://cdn.example.com/assets/main.123.js'
-# main.123.js
-
-gofilegrab -p -u 'https://cdn.example.com/assets/main.123.js'
 # cdn.example.com-assets-main.123.js
+
+gofilegrab --basename -u 'https://cdn.example.com/assets/main.123.js'
+# main.123.js
 ```
 
 ## Build and install
@@ -46,9 +47,10 @@ gofilegrab [options] [URL ...]
 | `-u URL` | Add a starting URL; repeat for multiple URLs. |
 | `-l FILE` | Read a text file with one URL per line; repeat for multiple files. Use `-l -` for standard input. |
 | `-o DIR` | Output directory, created if needed. Defaults to the current directory. |
-| `-p` | Preserve the hostname and URL path in the saved filename: `cdn.example.com-assets-main.js`. URLs with queries get a short hash before the extension; query values stay out of filenames. Name-scoped duplicate checking is the default with `-p`. |
+| `-p` | Explicitly use the default hostname-and-path filename: `cdn.example.com-assets-main.js`. URLs with queries get a short hash before the extension; query values stay out of filenames. |
+| `--basename` | Save only the URL filename without its hostname or parent path. If another file already has that name and different content, append a number before the extension. Cannot be combined with `-p` or `--keep-path`. |
 | `--keep-path` | Include the URL path without the hostname, for example `assets-js-app.js`. Very long names are shortened to 240 bytes with a short hash prefix. |
-| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with `-p`, and the whole output directory otherwise. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names. |
+| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with source-aware filenames and the whole output directory with `--basename` or `--keep-path`. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names. |
 | `--crawl` | Discover linked pages and file references on each starting website. The starting host and its `www` or non-`www` twin are always in scope. |
 | `--allow-host cdn.example.net,*.example.org` | Let a crawl also visit these hosts, for example a CDN. `*.example.org` matches `example.org` and its subdomains. Requires `--crawl`. |
 | `--subdomains` | Let a crawl visit any subdomain of the starting host. Requires `--crawl`. |
@@ -96,8 +98,8 @@ fragments, credentials, response headers, and raw network error strings are not
 printed.
 
 ```bash
-gofilegrab -u example.com --crawl -e .js -p --quiet
-gofilegrab -u example.com --crawl -e .js -p --verbose
+gofilegrab -u example.com --crawl -e .js --quiet
+gofilegrab -u example.com --crawl -e .js --verbose
 gofilegrab -u example.com/app.js -fr=false --no-progress
 ```
 
@@ -141,24 +143,24 @@ when excluded from saving; excluding `.html` also prevents extensionless HTML
 responses from being saved. Both the original and final URL are checked before
 saving a crawled response.
 
-Add the hostname to saved filenames and select an output directory:
+Save source-aware filenames in an output directory:
 
 ```bash
-gofilegrab -u example.com --crawl -e .js,.html -p -o ./downloads
+gofilegrab -u example.com --crawl -e .js,.html -o ./downloads
 ```
 
 Download several files directly:
 
 ```bash
 gofilegrab -u example.com/app.js -u example.com/index.html -o ./downloads
-gofilegrab -p -o ./downloads 'https://one.example/main.js' 'https://two.example/main.js'
+gofilegrab -o ./downloads 'https://one.example/main.js' 'https://two.example/main.js'
 ```
 
 Download or crawl a list of URLs:
 
 ```bash
 gofilegrab -l urls.txt -o ./downloads
-gofilegrab -l urls.txt --crawl -e .js -p -o ./downloads
+gofilegrab -l urls.txt --crawl -e .js -o ./downloads
 gofilegrab -l - -o ./downloads < urls.txt
 ```
 
@@ -177,7 +179,7 @@ too; standard input accepts one URL per line.
 Preview names or increase the request timeout:
 
 ```bash
-gofilegrab -name -p -u 'https://example.com/assets/app.js?v=2'
+gofilegrab -name -u 'https://example.com/assets/app.js?v=2'
 gofilegrab -timeout 5m -u 'https://example.com/assets/app.js'
 ```
 
@@ -204,7 +206,7 @@ unset download_url
   Other known file extensions are skipped without requesting their bodies.
 - Extension matching uses the URL path and ignores queries/fragments. When
   `.html` or `.htm` is selected, extensionless responses identified as HTML are
-  also saved. Their fallback filename is `download` if the URL has no basename.
+  also saved. An HTML response at `/` uses `index.html` as its basename.
 - Crawls sequentially with a default depth of 3 and budget of 500 URLs per seed.
   A shared visited set prevents repeat visits across seeds. Limit messages are
   printed when the URL budget excludes discovered links.
@@ -220,36 +222,47 @@ unset download_url
   browser events, or form submissions. External CDN files require their own
   input URL or an explicit `--allow-host` crawl rule.
 
-## Naming and failures
+## Naming, duplicate content, and failures
 
 Names come from the original requested URL, even after redirects. Fragments are
-omitted. `-p` adds the lowercase hostname (dots kept), any
-explicitly supplied port, and the URL path, joined with dashes:
-`<hostname>-<port>-<path>-<file>`. Without `-p` or `--keep-path`, parent
-directories are omitted. With `-p`, a query adds `-q` and twelve hexadecimal
-characters before the file extension. The hash distinguishes query variants
+omitted. By default, the lowercase hostname (dots kept), any explicitly
+supplied port, and the URL path are joined with dashes:
+`<hostname>-<port>-<path>-<file>`. `-p` selects this default explicitly.
+`--basename` omits the hostname and parent directories; `--keep-path` keeps
+the path without the hostname. With source-aware naming, a query adds `-q` and
+twelve hexadecimal characters before the file extension. The hash distinguishes query variants
 without writing query values into filenames. Use `--manifest` for the full URL.
+
+A server-provided `Content-Disposition` filename replaces the URL basename. An
+HTML page at `/` becomes `index.html`; an extensionless URL such as `/about`
+can become `about.html` when the response is HTML. Filename preview (`-name`)
+cannot see response headers, so it shows only the URL-based name.
 
 Characters outside ASCII letters, digits, dots, underscores, and dashes become
 dashes. Empty or dot/dash-only basenames become `download`. Names longer than 240
-bytes are rejected, except with `-p` or `--keep-path`, where the start of the path
-is replaced by a short hash so the name fits. Downloads are saved flat in the output directory.
+bytes are rejected, except with source-aware naming or `--keep-path`, where the
+start of the path is replaced by a short hash so the name fits. Downloads are
+saved flat in the output directory.
+Windows-reserved names such as `con.txt` get a `_` prefix, and trailing dots
+are removed.
 
 Existing files, directories, and symlinks are never replaced. By default,
-GoFileGrab compares content across the whole output directory without `-p`,
-including files from earlier runs. With `-p`, it checks only the requested name
-and its numbered variants, so different source names keep separate files even
-when their content is equal. `--dedup=name` selects that behavior explicitly;
-`--dedup=all` compares across the whole output directory even with `-p`. When
-content is skipped, it prints `[SKIP] Same content as main.js` using the existing file's name.
+GoFileGrab checks only the requested source-aware name and its numbered
+variants, so different source names keep separate files even when their
+content is equal. With `--basename` or `--keep-path`, it checks for duplicates
+across the whole output directory, including files from earlier runs.
+`--dedup=name` selects name-scoped checking explicitly; `--dedup=all` selects
+whole-directory checking. When content is skipped, it prints
+`[SKIP] Same content as main.js` using the existing file's name.
 A duplicate is a successful result and does not stop the crawl or other inputs.
 
 For different content, GoFileGrab uses the first available numbered name:
 `main.js`, `main-1.js`, `main-2.js`, and so on. The number is inserted before the final
 extension (`main.min-1.js`, `archive.tar-1.gz`); names without an extension use
-`download-1`, and dotfiles use `.config-1`. Dots in a `-p` hostname are not
-treated as an extension, so `example.com-api-data` becomes `example.com-api-data-1`. This applies to direct downloads,
-batches, crawling, and `-p` names such as `example.com-main-1.js`.
+`download-1`, and dotfiles use `.config-1`. Dots in a hostname are not
+treated as an extension, so `example.com-api-data` becomes
+`example.com-api-data-1`. This applies to direct downloads, batches, crawling,
+and source-aware names such as `example.com-main-1.js`.
 
 Comparison uses file size and SHA-256 content hashes, computed while streaming the
 download to a temporary file. Existing regular files are hashed without loading
@@ -292,6 +305,9 @@ can leave an incomplete destination file. A forced kill can also leave a hidden
 
 GoFileGrab runs directly on the machine where you invoke it. Filename normalization
 does not alter downloaded content. Keep downloaded files outside the source tree.
+Request diagnostics omit private paths and query values, but source-aware
+filenames reveal the hostname and URL path. Review saved filenames before
+sharing them.
 
 ## End-of-run summary
 

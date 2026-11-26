@@ -25,7 +25,7 @@ func TestQuietShowsErrorsAndSummaryOnly(t *testing.T) {
 		"https://example.com/missing.js": {status: 404},
 	})
 	var stdout, stderr bytes.Buffer
-	err := execute([]string{"--quiet", "-u", "example.com/main.js", "-u", "example.com/copy.js", "-u", "example.com/missing.js", "-o", t.TempDir()}, strings.NewReader(""), &stdout, &stderr, client)
+	err := execute([]string{"--quiet", "--basename", "-u", "example.com/main.js", "-u", "example.com/copy.js", "-u", "example.com/missing.js", "-o", t.TempDir()}, strings.NewReader(""), &stdout, &stderr, client)
 	if err == nil {
 		t.Fatal("quiet mode lost failure exit status")
 	}
@@ -47,7 +47,7 @@ func TestVerboseDiagnosticsDoNotDiscloseSensitiveURLComponents(t *testing.T) {
 	const raw = "https://example.com/private-placeholder/main.js?private=example-placeholder#fragment-placeholder"
 	client, _ := fixtureClient(t, map[string]fixture{"https://example.com/private-placeholder/main.js?private=example-placeholder": {body: "sample"}})
 	var out bytes.Buffer
-	if err := execute([]string{"--verbose", "-u", raw, "-o", t.TempDir()}, strings.NewReader(""), &out, &out, client); err != nil {
+	if err := execute([]string{"--verbose", "--basename", "-u", raw, "-o", t.TempDir()}, strings.NewReader(""), &out, &out, client); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -94,7 +94,7 @@ func TestRedirectFlagControlsFollowing(t *testing.T) {
 				"https://cdn.example.com/actual.js?private=example-placeholder": {body: "redirected"},
 			})
 			dir := t.TempDir()
-			args := append([]string{}, tc.flags...)
+			args := append([]string{"--basename"}, tc.flags...)
 			args = append(args, "-u", "example.com/main.js", "-o", dir)
 			var out bytes.Buffer
 			err := execute(args, strings.NewReader(""), &out, &out, client)
@@ -177,7 +177,7 @@ func TestSummaryBytesExcludeDuplicatesAndDiscovery(t *testing.T) {
 		"https://example.com/copy.js": {body: strings.Repeat("x", 2048)},
 	})
 	var out bytes.Buffer
-	if err := execute([]string{"--crawl", "-u", "example.com", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(""), &out, io.Discard, client); err != nil {
+	if err := execute([]string{"--crawl", "--basename", "-u", "example.com", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(""), &out, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	assertSummary(t, out.String(), "Summary: 1 downloaded, 1 skipped as duplicates, 0 failed")

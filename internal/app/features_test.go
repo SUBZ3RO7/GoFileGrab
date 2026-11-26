@@ -73,22 +73,23 @@ func TestHelpAndPreviewDoNotRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, text := range []string{
-			"-u ", "-l ", "-o ", "-p", "-crawl", "-e ", "-ex ", "-h",
-			"gofilegrab -u example.com/app.js -p",
-			"gofilegrab -u example.com --crawl -e .js -p",
-			"gofilegrab -l list.txt --crawl -e .js -p",
+			"-u ", "-l ", "-o ", "-p", "--basename", "-crawl", "-e ", "-ex ", "-h",
+			"gofilegrab -u example.com/app.js",
+			"gofilegrab -u example.com --crawl -e .js",
+			"gofilegrab -l list.txt --crawl -e .js",
+			"gofilegrab -u example.com/assets/app.js --basename",
 		} {
 			if !strings.Contains(out.String(), text) {
 				t.Errorf("help missing %s", text)
 			}
 		}
 	}
-	for _, preserve := range []bool{false, true} {
+	for _, basename := range []bool{false, true} {
 		args := []string{"-name", "-u", "example.com/main.js"}
-		want := "main.js\n"
-		if preserve {
-			args = append(args, "-p")
-			want = "example.com-main.js\n"
+		want := "example.com-main.js\n"
+		if basename {
+			args = append(args, "--basename")
+			want = "main.js\n"
 		}
 		var out bytes.Buffer
 		if err := execute(args, strings.NewReader(""), &out, io.Discard, client); err != nil {
@@ -130,6 +131,7 @@ func TestInvalidInputFailsBeforeNetwork(t *testing.T) {
 	client, requests := fixtureClient(t, nil)
 	for _, args := range [][]string{
 		{}, {"--crawl", "-name", "-u", "example.com"}, {"-timeout", "0s", "-u", "example.com"},
+		{"--basename", "-p", "-u", "example.com"}, {"--basename", "--keep-path", "-u", "example.com"},
 		{"-depth", "-1", "-u", "example.com"}, {"-max-urls", "0", "-u", "example.com"},
 		{"-e", ".js,,.html", "-u", "example.com"}, {"-e", "../js", "-u", "example.com"},
 		{"-ex", ".css,,.map", "-u", "example.com"}, {"-ex", "../css", "-u", "example.com"},
@@ -152,7 +154,7 @@ func TestDirectBatchFilterAndOutput(t *testing.T) {
 		"https://example.com/b.JS?v=2": {body: "two"},
 	})
 	output := filepath.Join(t.TempDir(), "new", "output")
-	args := []string{"-u", "example.com/a.js", "-u", "example.com/b.JS?v=2", "-u", "example.com/skip.css", "-e", "js", "-o", output}
+	args := []string{"--basename", "-u", "example.com/a.js", "-u", "example.com/b.JS?v=2", "-u", "example.com/skip.css", "-e", "js", "-o", output}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +176,7 @@ func TestBatchCollisionContinuesWithoutOverwrite(t *testing.T) {
 		"https://two.example/other.js": {body: "other"},
 	})
 	output := t.TempDir()
-	args := []string{"-o", output, "-u", "one.example/main.js", "-u", "two.example/main.js", "-u", "two.example/other.js"}
+	args := []string{"--basename", "-o", output, "-u", "one.example/main.js", "-u", "two.example/main.js", "-u", "two.example/other.js"}
 	var stderr bytes.Buffer
 	var stdout bytes.Buffer
 	if err := execute(args, strings.NewReader(""), &stdout, &stderr, client); err != nil {
@@ -269,7 +271,7 @@ func TestCrawlUpgradeAndRedirectRelativeLinks(t *testing.T) {
 		"https://example.com/pages/main.js": {body: "ok", contentType: "text/javascript"},
 	})
 	output := t.TempDir()
-	if err := execute([]string{"--crawl", "-u", "http://example.com", "-e", ".js", "-o", output}, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
+	if err := execute([]string{"--crawl", "--basename", "-u", "http://example.com", "-e", ".js", "-o", output}, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	if len(*requests) != 3 {
@@ -349,7 +351,7 @@ func TestDirectExtensionExclusionsApplyToURLsAndLists(t *testing.T) {
 				const allowed = "https://example.com/app.JS?file=style.css"
 				client, requests := fixtureClient(t, map[string]fixture{allowed: {body: "sample"}})
 				output := t.TempDir()
-				args := []string{"-ex", "CSS,.map", "-o", output}
+				args := []string{"--basename", "-ex", "CSS,.map", "-o", output}
 				if include {
 					args = append(args, "-e", ".js,.css,.map")
 				}
@@ -388,7 +390,7 @@ func TestCrawlExcludedHTMLStillDiscoversJavaScript(t *testing.T) {
 	})
 	output := t.TempDir()
 	var stdout bytes.Buffer
-	args := []string{"-u", "example.com/index.html", "--crawl", "-e", ".js,.css,.html", "-ex", ".css,.html", "-o", output}
+	args := []string{"--basename", "-u", "example.com/index.html", "--crawl", "-e", ".js,.css,.html", "-ex", ".css,.html", "-o", output}
 	if err := execute(args, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +433,7 @@ func TestExcludedCrawlSeedsAndPreviewMakeNoRequests(t *testing.T) {
 	}
 	assertSummary(t, stdout.String(), "Summary: 0 downloaded, 0 skipped as duplicates, 0 failed")
 	stdout.Reset()
-	if err := execute([]string{"-u", "example.com/style.css", "-u", "example.com/app.js", "-ex", ".css", "-name"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+	if err := execute([]string{"--basename", "-u", "example.com/style.css", "-u", "example.com/app.js", "-ex", ".css", "-name"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != "app.js\n" || len(*requests) != 0 {
@@ -469,7 +471,7 @@ func TestExcludedHTMLRedirectIsUsedOnlyForDiscovery(t *testing.T) {
 	})
 	output := t.TempDir()
 	var stdout bytes.Buffer
-	if err := execute([]string{"-u", "example.com/start.js", "--crawl", "-ex", ".html", "-o", output}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+	if err := execute([]string{"--basename", "-u", "example.com/start.js", "--crawl", "-ex", ".html", "-o", output}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(output)

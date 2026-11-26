@@ -22,7 +22,7 @@ func (s *stringList) Set(value string) error { *s = append(*s, value); return ni
 type options struct {
 	urls, lists                                 stringList
 	output                                      string
-	preserve, crawl, preview                    bool
+	preserve, basename, crawl, preview          bool
 	keepPath, subdomains, sitemap               bool
 	allowHosts                                  []string
 	manifestPath                                string
@@ -43,11 +43,12 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	f.Var(&o.urls, "u", "URL to download or crawl; repeat for multiple URLs (HTTPS assumed)")
 	f.Var(&o.lists, "l", "file with one URL per line; use - for stdin; repeat for multiple lists")
 	f.StringVar(&o.output, "o", ".", "output directory (created if needed)")
-	f.BoolVar(&o.preserve, "p", false, "prefix filenames with the hostname and URL path, for example example.com-assets-app.js")
+	f.BoolVar(&o.preserve, "p", false, "use the default hostname-and-path filename, for example example.com-assets-app.js")
+	f.BoolVar(&o.basename, "basename", false, "save only the URL filename, without its hostname or parent path")
 	f.BoolVar(&o.keepPath, "keep-path", false, "include the URL path without the hostname, for example assets-js-app.js")
 	f.StringVar(&allowHosts, "allow-host", "", "comma-separated extra hosts a crawl may visit, for example cdn.example.com or *.example.com")
 	f.StringVar(&o.manifestPath, "manifest", "", "append a CSV (or .jsonl) record of every URL, saved file and hash to this file")
-	f.StringVar(&o.dedup, "dedup", "auto", "duplicate scope: auto (name with -p, otherwise all), name, or all")
+	f.StringVar(&o.dedup, "dedup", "auto", "duplicate scope: auto (name with source-aware filenames, otherwise all), name, or all")
 	f.BoolVar(&o.sitemap, "sitemap", false, "also read /sitemap.xml on each starting website to find pages")
 	f.BoolVar(&o.subdomains, "subdomains", false, "let a crawl visit subdomains of the starting host")
 	f.BoolVar(&o.crawl, "crawl", false, "follow HTML links and file references on each starting website")
@@ -110,6 +111,9 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	}
 	if o.dedup != "auto" && o.dedup != "name" && o.dedup != "all" {
 		return o, errors.New("--dedup must be auto, name, or all")
+	}
+	if o.basename && (o.preserve || o.keepPath) {
+		return o, errors.New("--basename cannot be combined with -p or --keep-path")
 	}
 	if strings.TrimSpace(o.output) == "" {
 		return o, errors.New("output directory cannot be empty")

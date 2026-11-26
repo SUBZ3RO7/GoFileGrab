@@ -46,11 +46,15 @@ Other tests cover URL validation, filters, redirects, duplicate detection, namin
 summary counts, and diagnostics that omit private URL values. HTTP responses are
 simulated in memory; tests do not contact targets.
 
-## Source map
+## Repository layout
 
 | Path | Responsibility |
 | --- | --- |
+| `.github/workflows/` | GitHub checks for Linux and Windows. |
+| `docs/` | Full usage and development guides. |
+| `scripts/` | Linux/WSL and PowerShell build helpers. |
 | `main.go` | Calls the application entry point. |
+| `go.mod`, `go.sum` | Required Go version and pinned dependency. |
 | `internal/app/cli.go` | Options, URL lists, run coordination, and process exit handling. |
 | `internal/app/download.go` | URL validation, HTTP requests, staging, and no-overwrite publication. |
 | `internal/app/naming.go` | URL-based filename generation. |
@@ -62,6 +66,7 @@ simulated in memory; tests do not contact targets.
 | `internal/app/dedup*.go` | Content comparison and platform-specific publication locks. |
 | `internal/app/*_test.go` | Offline regression tests. |
 | `examples/urls.txt` | Reserved-domain sample input. |
+| `bin/`, `dist/` | Local binaries and release packages; ignored by Git. |
 
 ## GitHub checks
 

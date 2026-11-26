@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-func TestPreservedQueryURLsKeepSeparateFilesAndManifestRows(t *testing.T) {
+func TestDefaultQueryURLsKeepSeparateFilesAndManifestRows(t *testing.T) {
 	client, _ := fixtureClient(t, map[string]fixture{
 		"https://example.com/app.js?token=one": {body: "same"},
 		"https://example.com/app.js?token=two": {body: "same"},
 	})
 	dir := t.TempDir()
 	manifestPath := filepath.Join(t.TempDir(), "sources.csv")
-	args := []string{"-p", "-o", dir, "--manifest", manifestPath,
+	args := []string{"-o", dir, "--manifest", manifestPath,
 		"-u", "example.com/app.js?token=one", "-u", "example.com/app.js?token=two"}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
@@ -66,8 +66,9 @@ func TestPreserveHostnameInDownloadAndCrawl(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"direct", []string{"-p", "-u", "cdn.example.com/a.js"}, []string{"cdn.example.com-a.js"}},
-		{"crawl", []string{"--crawl", "-p", "-u", "cdn.example.com"}, []string{"cdn.example.com-a.js", "cdn.example.com-index.html", "cdn.example.com-s.css"}},
+		{"direct default", []string{"-u", "cdn.example.com/a.js"}, []string{"cdn.example.com-a.js"}},
+		{"crawl default", []string{"--crawl", "-u", "cdn.example.com"}, []string{"cdn.example.com-a.js", "cdn.example.com-index.html", "cdn.example.com-s.css"}},
+		{"explicit -p", []string{"-p", "-u", "cdn.example.com/a.js"}, []string{"cdn.example.com-a.js"}},
 		{"crawl after other flags", []string{"--crawl", "-e", ".js", "-p", "--manifest", t.TempDir() + "/m.csv", "-u", "cdn.example.com"}, []string{"cdn.example.com-a.js"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

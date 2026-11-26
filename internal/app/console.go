@@ -64,7 +64,8 @@ func printHelp(out io.Writer, color bool) {
 	option("-ex EXT,...", "Exclude extensions, e.g. .css,.map (overrides -e)")
 	section("SAVE FILES")
 	option("-o DIR", "Output directory (default: current directory)")
-	option("-p", "Use hostname and path; hash query values in filenames")
+	option("-p", "Use hostname and path (default)")
+	option("--basename", "Use only the filename; number collisions")
 	option("--keep-path", "Use the URL path without the hostname")
 	option("--dedup MODE", "auto, name (per source), or all (whole directory)")
 	option("--manifest FILE", "Append URL-to-file records as CSV or JSON Lines")
@@ -85,9 +86,10 @@ func printHelp(out io.Writer, color bool) {
 	option("-h, --help", "Show this help")
 	section("EXAMPLES")
 	for i, example := range []struct{ label, command string }{
-		{"Download a file and preserve its source", "gofilegrab -u example.com/app.js -p"},
-		{"Crawl a site for JavaScript", "gofilegrab -u example.com --crawl -e .js -p"},
-		{"Crawl sites from a URL list", "gofilegrab -l list.txt --crawl -e .js -p"},
+		{"Download a file and preserve its source", "gofilegrab -u example.com/app.js"},
+		{"Crawl a site for JavaScript", "gofilegrab -u example.com --crawl -e .js"},
+		{"Crawl sites from a URL list", "gofilegrab -l list.txt --crawl -e .js"},
+		{"Save without the hostname or path", "gofilegrab -u example.com/assets/app.js --basename"},
 	} {
 		if i > 0 {
 			fmt.Fprintln(out)

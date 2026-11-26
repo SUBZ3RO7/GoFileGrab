@@ -86,7 +86,7 @@ func TestBatchSkipsDuplicateAndNumbersDifferentContent(t *testing.T) {
 	})
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	err := execute([]string{"-u", "one.example/main.js", "-u", "two.example/main.js", "-u", "three.example/main.js", "-o", dir}, strings.NewReader(""), &stdout, &stderr, client)
+	err := execute([]string{"--basename", "-u", "one.example/main.js", "-u", "two.example/main.js", "-u", "three.example/main.js", "-o", dir}, strings.NewReader(""), &stdout, &stderr, client)
 	if err != nil || stderr.Len() != 0 {
 		t.Fatalf("batch failed: %v %s", err, stderr.String())
 	}
@@ -116,13 +116,15 @@ func TestDuplicateHTMLStillDiscoversRelativeLinks(t *testing.T) {
 				"https://example.com/b/script.js":  {body: "other"},
 			})
 			dir := t.TempDir()
-			// Without -p, a/index.html collides with the root index.html and both
-			// script.js files collide. With -p the path keeps them apart.
+			// With --basename, a/index.html collides with the root index.html and both
+			// script.js files collide. Source-aware names keep the paths apart.
 			skipped, numbered := "index-1.html", "script-1.js"
 			args := []string{"--crawl", "-u", "example.com", "-e", ".html,.js", "-o", dir}
 			if preserve {
 				skipped, numbered = "example.com-a-index.html", "example.com-b-script.js"
 				args = append(args, "-p")
+			} else {
+				args = append(args, "--basename")
 			}
 			var stdout bytes.Buffer
 			if err := execute(args, strings.NewReader(""), &stdout, io.Discard, client); err != nil {

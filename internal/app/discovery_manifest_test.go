@@ -76,7 +76,7 @@ func TestCrawlFindsFontsThroughStylesheet(t *testing.T) {
 	})
 	dir := t.TempDir()
 	// The stylesheet is read for discovery but not saved, because -e excludes it.
-	args := []string{"--crawl", "-u", "example.com", "-e", ".woff2", "-o", dir}
+	args := []string{"--crawl", "--basename", "-u", "example.com", "-e", ".woff2", "-o", dir}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestSitemapAddsPages(t *testing.T) {
 	}
 	client, _ := fixtureClient(t, pages)
 	dir := t.TempDir()
-	args := []string{"--crawl", "--sitemap", "-u", "example.com", "-o", dir}
+	args := []string{"--crawl", "--basename", "--sitemap", "-u", "example.com", "-o", dir}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestManifestCSVRecordsSavedDuplicateAndFailed(t *testing.T) {
 		"https://example.com/gone.js": {status: 404},
 	})
 	dir, manifestPath := t.TempDir(), filepath.Join(t.TempDir(), "m.csv")
-	args := []string{"-o", dir, "--manifest", manifestPath, "-u", "example.com/a.js", "-u", "example.com/b.js", "-u", "example.com/old", "-u", "example.com/gone.js"}
+	args := []string{"--basename", "-o", dir, "--manifest", manifestPath, "-u", "example.com/a.js", "-u", "example.com/b.js", "-u", "example.com/old", "-u", "example.com/gone.js"}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
 		t.Fatal("expected the 404 to fail the run")
 	}

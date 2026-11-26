@@ -26,6 +26,8 @@ func TestCrawlNumbersCollisionsInBothNamingModes(t *testing.T) {
 			if preserve {
 				prefix = "example.com-"
 				args = append(args, "-p")
+			} else {
+				args = append(args, "--basename")
 			}
 			// Include a previous download and an already numbered filename.
 			for _, name := range []string{prefix + "main.js", prefix + "main-1.js"} {

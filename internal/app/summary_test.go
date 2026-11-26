@@ -48,7 +48,7 @@ func TestSummaryForMixedURLList(t *testing.T) {
 	list := "one.example/main.js\ntwo.example/copy.js\nthree.example/main.js\nfour.example/missing.js\nfive.example/filtered.css\none.example/main.js#again\n"
 	// Capture the combined terminal stream so the summary must follow errors too.
 	var stdout bytes.Buffer
-	err := execute([]string{"-l", "-", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(list), &stdout, &stdout, client)
+	err := execute([]string{"--basename", "-l", "-", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(list), &stdout, &stdout, client)
 	if err == nil {
 		t.Fatal("failed URL did not set failure status")
 	}
@@ -72,7 +72,7 @@ func TestSummaryAggregatesCrawlRequestsWithoutDoubleCountingSeeds(t *testing.T) 
 		"https://two.example/":            {status: 503},
 	})
 	var stdout, stderr bytes.Buffer
-	err := execute([]string{"--crawl", "-u", "one.example", "-u", "two.example", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(""), &stdout, &stderr, client)
+	err := execute([]string{"--crawl", "--basename", "-u", "one.example", "-u", "two.example", "-e", ".js", "-o", t.TempDir()}, strings.NewReader(""), &stdout, &stderr, client)
 	if err == nil {
 		t.Fatal("crawl failures did not set failure status")
 	}

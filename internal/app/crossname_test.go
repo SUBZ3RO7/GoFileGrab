@@ -62,6 +62,8 @@ func TestCrossNameBatchDeduplicationWithAndWithoutPreserve(t *testing.T) {
 			if preserve {
 				args = append(args, "-p")
 				first, second = "one.example-main.js", "three.example-main.js"
+			} else {
+				args = append(args, "--basename")
 			}
 			var stdout, stderr bytes.Buffer
 			if err := execute(args, strings.NewReader(""), &stdout, &stderr, client); err != nil || stderr.Len() != 0 {
@@ -149,7 +151,7 @@ func TestDifferentNameDuplicateContinuesCrawl(t *testing.T) {
 	})
 	dir := t.TempDir()
 	var stdout bytes.Buffer
-	if err := execute([]string{"--crawl", "-u", "example.com", "-e", ".js", "-o", dir}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+	if err := execute([]string{"--crawl", "--basename", "-u", "example.com", "-e", ".js", "-o", dir}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	if len(*requests) != 4 || len(directoryNames(t, dir)) != 2 {

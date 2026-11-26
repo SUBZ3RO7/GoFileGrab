@@ -72,7 +72,7 @@ func TestDirectDownloadUsesResponseHeaders(t *testing.T) {
 	})
 	dir := t.TempDir()
 	var stdout bytes.Buffer
-	args := []string{"-o", dir, "-u", "example.com/get.php?id=3", "-u", "example.com/"}
+	args := []string{"--basename", "-o", dir, "-u", "example.com/get.php?id=3", "-u", "example.com/"}
 	if err := execute(args, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +88,17 @@ func TestPreviewShowsKeepPathName(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := strings.TrimSpace(stdout.String()); got != "example.com-assets-js-app.js" {
+		t.Fatalf("preview = %q", got)
+	}
+}
+
+func TestKeepPathWithoutPreserveOmitsHostname(t *testing.T) {
+	var stdout bytes.Buffer
+	args := []string{"-name", "--keep-path", "-u", "example.com/assets/js/app.js"}
+	if err := execute(args, strings.NewReader(""), &stdout, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(stdout.String()); got != "assets-js-app.js" {
 		t.Fatalf("preview = %q", got)
 	}
 }
@@ -131,7 +142,7 @@ func TestCrawlFollowsRedirectToWWW(t *testing.T) {
 		"https://www.example.com/app.js": {body: "x"},
 	})
 	dir := t.TempDir()
-	args := []string{"--crawl", "-u", "example.com", "-e", ".js", "-o", dir}
+	args := []string{"--crawl", "--basename", "-u", "example.com", "-e", ".js", "-o", dir}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatalf("%v (requests %v)", err, *requests)
 	}
@@ -148,7 +159,7 @@ func TestCrawlAllowHostReachesCDN(t *testing.T) {
 	run := func(extra ...string) []string {
 		client, _ := fixtureClient(t, pages)
 		dir := t.TempDir()
-		args := append([]string{"--crawl", "-u", "example.com", "-e", ".js", "-o", dir}, extra...)
+		args := append([]string{"--crawl", "--basename", "-u", "example.com", "-e", ".js", "-o", dir}, extra...)
 		if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 			t.Fatal(err)
 		}
