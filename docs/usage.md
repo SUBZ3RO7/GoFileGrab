@@ -12,7 +12,7 @@ gofilegrab -u 'https://cdn.example.com/assets/main.123.js'
 gofilegrab --basename -u 'https://cdn.example.com/assets/main.123.js'
 # main.123.js
 
-gofilegrab --directories -u 'https://cdn.example.com/assets/main.123.js'
+gofilegrab -od -u 'https://cdn.example.com/assets/main.123.js'
 # cdn.example.com/assets/main.123.js
 ```
 
@@ -52,9 +52,9 @@ gofilegrab [options] [URL ...]
 | `-o DIR` | Output directory, created if needed. Defaults to the current directory. |
 | `-p` | Explicitly use the default hostname-and-path filename: `cdn.example.com-assets-main.js`. URLs with queries get a short hash before the extension; query values stay out of filenames. |
 | `--basename` | Save only the URL filename without its hostname or parent path. If another file already has that name and different content, append a number before the extension. Cannot be combined with `-p` or `--keep-path`. |
-| `--directories` | Save under hostname and URL path folders, for example `cdn.example.com/assets/main.js`. Cannot be combined with `-p`, `--basename`, or `--keep-path`. |
+| `-od`, `--directories` | Save under hostname and URL path folders, for example `cdn.example.com/assets/main.js`. Cannot be combined with `-p`, `--basename`, or `--keep-path`. |
 | `--keep-path` | Include the URL path without the hostname, for example `assets-js-app.js`. Very long names are shortened to 240 bytes with a short hash prefix. |
-| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with source-aware filenames and the whole output directory with `--basename` or `--keep-path`. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names in the destination directory. With `--directories`, comparison stays within each hostname/path folder. |
+| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with source-aware filenames and the whole output directory with `--basename` or `--keep-path`. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names in the destination directory. With `-od`, comparison stays within each hostname/path folder. |
 | `--crawl` | Discover linked pages and file references on each starting website. The starting host and its `www` or non-`www` twin are always in scope. |
 | `--allow-host cdn.example.net,*.example.org` | Let a crawl also visit these hosts, for example a CDN. `*.example.org` matches `example.org` and its subdomains. Requires `--crawl`. |
 | `--subdomains` | Let a crawl visit any subdomain of the starting host. Requires `--crawl`. |
@@ -190,7 +190,7 @@ gofilegrab -timeout 5m -u 'https://example.com/assets/app.js'
 Save into hostname and URL path folders:
 
 ```bash
-gofilegrab -u example.com --crawl -e .js --directories -o ./downloads
+gofilegrab -u example.com --crawl -e .js -od -o ./downloads
 ```
 
 For example, `https://example.com/assets/app.js` becomes
@@ -244,8 +244,8 @@ omitted. By default, the lowercase hostname (dots kept), any explicitly
 supplied port, and the URL path are joined with dashes:
 `<hostname>-<port>-<path>-<file>`. `-p` selects this default explicitly.
 `--basename` omits the hostname and parent directories; `--keep-path` keeps
-the path without the hostname. `--directories` keeps the hostname and URL path
-as separate folders. With source-aware naming, including `--directories`, a
+the path without the hostname. `-od` keeps the hostname and URL path
+as separate folders. With source-aware naming, including `-od`, a
 query adds `-q` and twelve hexadecimal characters before the file extension.
 The hash distinguishes query variants without writing query values into
 filenames. Use `--manifest` for the full URL.
@@ -259,7 +259,7 @@ Characters outside ASCII letters, digits, dots, underscores, and dashes become
 dashes. Empty or dot/dash-only basenames become `download`. With `--basename`,
 filenames longer than 240 bytes are rejected. Flat source-aware and
 `--keep-path` names are shortened with a hash when their combined name exceeds
-240 bytes. Downloads are saved flat unless `--directories` is set; in that
+240 bytes. Downloads are saved flat unless `-od` is set; in that
 mode, each path component is shortened separately when needed. URL-derived
 components are sanitized, and existing symlinks in the folder path are
 rejected. Windows-reserved names such as `con.txt` get a `_` prefix, and
@@ -274,7 +274,7 @@ across the whole output directory, including files from earlier runs.
 whole-directory checking. When content is skipped, it prints
 `[SKIP] Same content as main.js` using the existing file's name.
 A duplicate is a successful result and does not stop the crawl or other inputs.
-With `--directories`, both duplicate modes check the destination folder only;
+With `-od`, both duplicate modes check the destination folder only;
 equal content under another host or path keeps its own file.
 
 For different content, GoFileGrab uses the first available numbered name:

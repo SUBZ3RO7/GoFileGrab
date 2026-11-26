@@ -45,6 +45,7 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	f.StringVar(&o.output, "o", ".", "output directory (created if needed)")
 	f.BoolVar(&o.preserve, "p", false, "use the default hostname-and-path filename, for example example.com-assets-app.js")
 	f.BoolVar(&o.basename, "basename", false, "save only the URL filename, without its hostname or parent path")
+	f.BoolVar(&o.directories, "od", false, "save under hostname and URL path directories, for example example.com/assets/app.js")
 	f.BoolVar(&o.directories, "directories", false, "save under hostname and URL path directories, for example example.com/assets/app.js")
 	f.BoolVar(&o.keepPath, "keep-path", false, "include the URL path without the hostname, for example assets-js-app.js")
 	f.StringVar(&allowHosts, "allow-host", "", "comma-separated extra hosts a crawl may visit, for example cdn.example.com or *.example.com")
@@ -117,7 +118,7 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 		return o, errors.New("--basename cannot be combined with -p or --keep-path")
 	}
 	if o.directories && (o.basename || o.preserve || o.keepPath) {
-		return o, errors.New("--directories cannot be combined with -p, --basename or --keep-path")
+		return o, errors.New("-od cannot be combined with -p, --basename or --keep-path")
 	}
 	if strings.TrimSpace(o.output) == "" {
 		return o, errors.New("output directory cannot be empty")

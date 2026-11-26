@@ -70,7 +70,7 @@ func TestDirectoryModeSavesByHostAndPathWithNumberingAndManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifestPath := filepath.Join(t.TempDir(), "files.csv")
-	args := []string{"--directories", "--manifest", manifestPath, "-o", output,
+	args := []string{"-od", "--manifest", manifestPath, "-o", output,
 		"-u", "one.example/assets/app.js", "-u", "two.example/assets/app.js", "-u", "one.example/assets/copy.js"}
 	var stdout strings.Builder
 	if err := execute(args, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
@@ -95,7 +95,7 @@ func TestDirectoryModeSavesByHostAndPathWithNumberingAndManifest(t *testing.T) {
 		t.Fatalf("manifest paths: %v", rows)
 	}
 	stdout.Reset()
-	if err := execute([]string{"--directories", "-o", output, "-u", "one.example/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+	if err := execute([]string{"-od", "-o", output, "-u", "one.example/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(stdout.String(), "[SKIP]  Same content as one.example/assets/app-1.js") {
@@ -110,13 +110,13 @@ func TestDirectoryModeCrawlAndPreview(t *testing.T) {
 	})
 	output := t.TempDir()
 	var stdout strings.Builder
-	if err := execute([]string{"--directories", "--name", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+	if err := execute([]string{"-od", "--name", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != filepath.Join(output, "example.com", "assets", "app.js")+"\n" || len(*requests) != 0 || len(directoryNames(t, output)) != 0 {
 		t.Fatalf("preview created files or requested URL: %q, %v", stdout.String(), *requests)
 	}
-	if err := execute([]string{"--directories", "--crawl", "-e", ".js", "-o", output, "-u", "example.com"}, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
+	if err := execute([]string{"-od", "--crawl", "-e", ".js", "-o", output, "-u", "example.com"}, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(output, "example.com", "assets", "app.js"))
@@ -131,7 +131,7 @@ func TestDirectoryModeRefusesExistingSymlink(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	client, _ := fixtureClient(t, map[string]fixture{"https://example.com/assets/app.js": {body: "javascript"}})
-	if err := execute([]string{"--directories", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
+	if err := execute([]string{"-od", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
 		t.Fatal("symlinked destination was accepted")
 	}
 	if names := directoryNames(t, outside); len(names) != 0 {
@@ -145,7 +145,7 @@ func TestDirectoryModeRefusesNonDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	client, _ := fixtureClient(t, map[string]fixture{"https://example.com/assets/app.js": {body: "javascript"}})
-	if err := execute([]string{"--directories", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
+	if err := execute([]string{"-od", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
 		t.Fatal("non-directory path component was accepted")
 	}
 	got, err := os.ReadFile(filepath.Join(output, "example.com"))
@@ -161,7 +161,7 @@ func TestDirectoryModeDedupAllStaysWithinLeafFolder(t *testing.T) {
 		"https://two.example/assets/a.js": {body: "same"},
 	})
 	output := t.TempDir()
-	args := []string{"--directories", "--dedup=all", "-o", output,
+	args := []string{"-od", "--dedup=all", "-o", output,
 		"-u", "one.example/assets/a.js", "-u", "one.example/assets/b.js", "-u", "two.example/assets/a.js"}
 	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
 		t.Fatal(err)

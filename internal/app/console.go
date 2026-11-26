@@ -65,7 +65,7 @@ func printHelp(out io.Writer, color bool) {
 	option("-o DIR", "Output directory (default: current directory)")
 	option("-p", "Use hostname and path (default)")
 	option("--basename", "Use only the filename; number collisions")
-	option("--directories", "Save under hostname and URL path folders")
+	option("-od, --directories", "Save under hostname and URL path folders")
 	option("--keep-path", "Use the URL path without the hostname")
 	option("--dedup MODE", "auto, name, or all (within destination folder)")
 	option("--manifest FILE", "Append URL-to-file records as CSV or JSON Lines")
@@ -90,7 +90,7 @@ func printHelp(out io.Writer, color bool) {
 		{"Crawl a site for JavaScript", "gofilegrab -u example.com --crawl -e .js"},
 		{"Crawl sites from a URL list", "gofilegrab -l list.txt --crawl -e .js"},
 		{"Save without the hostname or path", "gofilegrab -u example.com/assets/app.js --basename"},
-		{"Save using hostname and path folders", "gofilegrab -u example.com/assets/app.js --directories"},
+		{"Save using hostname and path folders", "gofilegrab -u example.com/assets/app.js -od"},
 	} {
 		if i > 0 {
 			fmt.Fprintln(out)

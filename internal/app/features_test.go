@@ -78,7 +78,7 @@ func TestHelpAndPreviewDoNotRequest(t *testing.T) {
 			"gofilegrab -u example.com --crawl -e .js",
 			"gofilegrab -l list.txt --crawl -e .js",
 			"gofilegrab -u example.com/assets/app.js --basename",
-			"gofilegrab -u example.com/assets/app.js --directories",
+			"gofilegrab -u example.com/assets/app.js -od",
 		} {
 			if !strings.Contains(out.String(), text) {
 				t.Errorf("help missing %s", text)
@@ -135,12 +135,21 @@ func TestDefaultCrawlDepthIsFive(t *testing.T) {
 	}
 }
 
+func TestDirectoryFlagAliases(t *testing.T) {
+	for _, flag := range []string{"-od", "--directories"} {
+		o, err := parseOptions([]string{flag, "-u", "example.com/assets/app.js"}, io.Discard)
+		if err != nil || !o.directories {
+			t.Fatalf("%s did not enable directory mode: %v", flag, err)
+		}
+	}
+}
+
 func TestInvalidInputFailsBeforeNetwork(t *testing.T) {
 	client, requests := fixtureClient(t, nil)
 	for _, args := range [][]string{
 		{}, {"--crawl", "-name", "-u", "example.com"}, {"-timeout", "0s", "-u", "example.com"},
 		{"--basename", "-p", "-u", "example.com"}, {"--basename", "--keep-path", "-u", "example.com"},
-		{"--directories", "-p", "-u", "example.com"}, {"--directories", "--basename", "-u", "example.com"}, {"--directories", "--keep-path", "-u", "example.com"},
+		{"-od", "-p", "-u", "example.com"}, {"-od", "--basename", "-u", "example.com"}, {"-od", "--keep-path", "-u", "example.com"},
 		{"-depth", "-1", "-u", "example.com"}, {"-max-urls", "0", "-u", "example.com"},
 		{"-e", ".js,,.html", "-u", "example.com"}, {"-e", "../js", "-u", "example.com"},
 		{"-ex", ".css,,.map", "-u", "example.com"}, {"-ex", "../css", "-u", "example.com"},

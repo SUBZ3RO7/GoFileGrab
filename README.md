@@ -52,7 +52,7 @@ gofilegrab -l list.txt --crawl -e .js --manifest sources.csv -o downloads
 gofilegrab -u https://example.com/assets/app.js --basename -o downloads
 
 # Save under hostname and URL path folders: downloads/example.com/assets/app.js.
-gofilegrab -u https://example.com/assets/app.js --directories -o downloads
+gofilegrab -u https://example.com/assets/app.js -od -o downloads
 ```
 
 Options may go before or after URLs. URLs without a scheme use HTTPS.
@@ -69,7 +69,7 @@ replace them with real targets before downloading.
 | `-o DIR` | Output directory; defaults to the current directory. |
 | `-p` | Explicitly use the default hostname-and-path naming. Query variants get a short hash. |
 | `--basename` | Save only the URL filename, such as `app.js`. Different content with the same name is numbered. |
-| `--directories` | Save under hostname and URL path folders, such as `example.com/assets/app.js`. |
+| `-od` | Save under hostname and URL path folders, such as `example.com/assets/app.js` (`--directories` also works). |
 | `--keep-path` | Include the URL path without the hostname: `assets-js-app.js`. |
 | `--dedup auto\|name\|all` | Duplicate scope. `auto` checks each source-aware name separately, or the whole directory with `--basename` or `--keep-path`. |
 | `--crawl` | Discover static HTML links and file references on the starting website. |
