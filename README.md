@@ -94,19 +94,6 @@ It does not execute JavaScript or inspect references inside JavaScript files.
 Read the [full usage guide](docs/usage.md) for naming, duplicate handling, crawl
 rules, output modes, limits, and failure handling.
 
-## Development and publication
-
-```bash
-go test ./...
-go vet ./...
-```
-
-Tests use simulated responses and make no target requests. Keep downloads, private
-URL lists, credentials, logs, and reports outside the source tree. The Git ignore
-rules explicitly allow known source files and exclude other local content.
-See the [development guide](docs/development.md) for the repository layout and
-release preparation.
-
 ## License
 
 MIT. See [LICENSE](LICENSE).
