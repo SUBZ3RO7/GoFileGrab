@@ -11,7 +11,9 @@ website to crawl. By default, it saves
 
 - Downloads files from individual URLs, URL lists, or a website crawl.
 - Filters downloads by file extension.
-- Preserves hostnames and URL paths so files are easy to trace to their source.
+- Preserves hostnames and URL paths in filenames by default, so files are easy
+  to trace to their source.
+- Can organize downloads into separate directories by hostname and URL path.
 - Avoids overwriting existing files and detects duplicate content.
 - Can record the full URL for each saved file in a manifest.
 
