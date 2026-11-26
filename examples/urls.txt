@@ -1,0 +1,3 @@
+# Synthetic examples only. Copy this file before adding private URLs.
+https://example.com/assets/app.js
+https://example.org/index.html
