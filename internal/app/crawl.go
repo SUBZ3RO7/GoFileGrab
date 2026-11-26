@@ -526,12 +526,12 @@ func crawlURL(client *http.Client, u *url.URL, scope crawlScope, o options, stdo
 		return links, finalURL, err
 	}
 	o.ui.phase("Checking files")
-	savedPath, n, duplicate, digest, err := saveBodyDigestWithMode(body, filepath.Join(o.output, name), o.dedupMode())
+	savedPath, n, duplicate, digest, err := saveNamedBody(body, o.output, name, o.dedupMode())
 	if err != nil {
 		return links, finalURL, err
 	}
 	summary.recordSave(duplicate, n)
-	o.manifest.addSaved(u, finalURL, savedPath, n, duplicate, digest)
+	o.manifest.addSaved(u, finalURL, o.output, savedPath, n, duplicate, digest)
 	o.ui.save(savedPath, n, duplicate)
 	return links, finalURL, nil
 }

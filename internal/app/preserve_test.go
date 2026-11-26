@@ -55,6 +55,127 @@ func TestPreservedURLsCanOptIntoGlobalDedup(t *testing.T) {
 	}
 }
 
+func TestDirectoryModeSavesByHostAndPathWithNumberingAndManifest(t *testing.T) {
+	client, _ := fixtureClient(t, map[string]fixture{
+		"https://one.example/assets/app.js":  {body: "new"},
+		"https://two.example/assets/app.js":  {body: "new"},
+		"https://one.example/assets/copy.js": {body: "new"},
+	})
+	output := t.TempDir()
+	firstDir := filepath.Join(output, "one.example", "assets")
+	if err := os.MkdirAll(firstDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(firstDir, "app.js"), []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(t.TempDir(), "files.csv")
+	args := []string{"--directories", "--manifest", manifestPath, "-o", output,
+		"-u", "one.example/assets/app.js", "-u", "two.example/assets/app.js", "-u", "one.example/assets/copy.js"}
+	var stdout strings.Builder
+	if err := execute(args, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+		t.Fatal(err)
+	}
+	for relative, want := range map[string]string{
+		"one.example/assets/app.js":   "old",
+		"one.example/assets/app-1.js": "new",
+		"two.example/assets/app.js":   "new",
+		"one.example/assets/copy.js":  "new",
+	} {
+		got, err := os.ReadFile(filepath.Join(output, filepath.FromSlash(relative)))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s: %q, %v", relative, got, err)
+		}
+	}
+	if !strings.Contains(stdout.String(), "[SAVE]  one.example/assets/app-1.js") {
+		t.Fatalf("saved path is missing from output: %s", stdout.String())
+	}
+	rows := readCSV(t, manifestPath)
+	if len(rows) != 4 || rows[1][2] != "one.example/assets/app-1.js" || rows[2][2] != "two.example/assets/app.js" || rows[3][2] != "one.example/assets/copy.js" {
+		t.Fatalf("manifest paths: %v", rows)
+	}
+	stdout.Reset()
+	if err := execute([]string{"--directories", "-o", output, "-u", "one.example/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "[SKIP]  Same content as one.example/assets/app-1.js") {
+		t.Fatalf("repeat download was not deduplicated: %s", stdout.String())
+	}
+}
+
+func TestDirectoryModeCrawlAndPreview(t *testing.T) {
+	client, requests := fixtureClient(t, map[string]fixture{
+		"https://example.com/":              {contentType: "text/html", body: `<script src="/assets/app.js"></script>`},
+		"https://example.com/assets/app.js": {body: "javascript"},
+	})
+	output := t.TempDir()
+	var stdout strings.Builder
+	if err := execute([]string{"--directories", "--name", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), &stdout, io.Discard, client); err != nil {
+		t.Fatal(err)
+	}
+	if stdout.String() != filepath.Join(output, "example.com", "assets", "app.js")+"\n" || len(*requests) != 0 || len(directoryNames(t, output)) != 0 {
+		t.Fatalf("preview created files or requested URL: %q, %v", stdout.String(), *requests)
+	}
+	if err := execute([]string{"--directories", "--crawl", "-e", ".js", "-o", output, "-u", "example.com"}, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(output, "example.com", "assets", "app.js"))
+	if err != nil || string(got) != "javascript" || len(*requests) != 2 {
+		t.Fatalf("crawl result: %q, %v; requests=%v", got, err, *requests)
+	}
+}
+
+func TestDirectoryModeRefusesExistingSymlink(t *testing.T) {
+	output, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(output, "example.com")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	client, _ := fixtureClient(t, map[string]fixture{"https://example.com/assets/app.js": {body: "javascript"}})
+	if err := execute([]string{"--directories", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
+		t.Fatal("symlinked destination was accepted")
+	}
+	if names := directoryNames(t, outside); len(names) != 0 {
+		t.Fatalf("wrote outside output directory: %v", names)
+	}
+}
+
+func TestDirectoryModeRefusesNonDirectory(t *testing.T) {
+	output := t.TempDir()
+	if err := os.WriteFile(filepath.Join(output, "example.com"), []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	client, _ := fixtureClient(t, map[string]fixture{"https://example.com/assets/app.js": {body: "javascript"}})
+	if err := execute([]string{"--directories", "-o", output, "-u", "example.com/assets/app.js"}, strings.NewReader(""), io.Discard, io.Discard, client); err == nil {
+		t.Fatal("non-directory path component was accepted")
+	}
+	got, err := os.ReadFile(filepath.Join(output, "example.com"))
+	if err != nil || string(got) != "existing" {
+		t.Fatalf("existing file changed: %q, %v", got, err)
+	}
+}
+
+func TestDirectoryModeDedupAllStaysWithinLeafFolder(t *testing.T) {
+	client, _ := fixtureClient(t, map[string]fixture{
+		"https://one.example/assets/a.js": {body: "same"},
+		"https://one.example/assets/b.js": {body: "same"},
+		"https://two.example/assets/a.js": {body: "same"},
+	})
+	output := t.TempDir()
+	args := []string{"--directories", "--dedup=all", "-o", output,
+		"-u", "one.example/assets/a.js", "-u", "one.example/assets/b.js", "-u", "two.example/assets/a.js"}
+	if err := execute(args, strings.NewReader(""), io.Discard, io.Discard, client); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(output, "one.example", "assets", "b.js")); !os.IsNotExist(err) {
+		t.Fatal("same-folder duplicate was saved")
+	}
+	for _, host := range []string{"one.example", "two.example"} {
+		if body, err := os.ReadFile(filepath.Join(output, host, "assets", "a.js")); err != nil || string(body) != "same" {
+			t.Fatalf("%s content = %q, %v", host, body, err)
+		}
+	}
+}
+
 func TestPreserveHostnameInDownloadAndCrawl(t *testing.T) {
 	pages := map[string]fixture{
 		"https://cdn.example.com/":      {contentType: "text/html", body: `<a href="/a.js">a</a><link href="/s.css">`},

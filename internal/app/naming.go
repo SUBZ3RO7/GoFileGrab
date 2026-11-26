@@ -6,23 +6,42 @@ import (
 	"errors"
 	"mime"
 	"net/url"
+	"path/filepath"
 	"strings"
 )
 
 // nameOptions controls how a URL becomes a filename.
 type nameOptions struct {
-	preserve bool // prefix the hostname and include the URL path
-	keepPath bool // include the URL path without the hostname
+	preserve    bool // prefix the hostname and include the URL path
+	keepPath    bool // include the URL path without the hostname
+	directories bool // save hostname and URL path as separate directories
 }
 
 func (o options) naming() nameOptions {
-	return nameOptions{preserve: o.preserveNames(), keepPath: o.keepPath}
+	return nameOptions{preserve: o.preserveNames(), keepPath: o.keepPath, directories: o.directories}
 }
 
-// Source-aware names are the default. -p keeps the explicit form available;
-// --keep-path and --basename select the other two naming styles.
+// Flat source-aware names are the default. -p keeps the explicit form
+// available; the other flags select alternate layouts.
 func (o options) preserveNames() bool {
-	return o.preserve || (!o.basename && !o.keepPath)
+	return o.preserve || o.directories || (!o.basename && !o.keepPath)
+}
+
+// Each URL component stays within one filesystem path element. Long elements
+// retain their tail and a hash so a single URL segment cannot exceed the usual
+// filesystem name limit.
+func treeComponent(raw string) string {
+	component := unsafeFilename.ReplaceAllString(raw, "-")
+	if strings.Trim(component, ".-") == "" {
+		component = "_"
+	}
+	component = finalizeName(component)
+	if len(component) > 240 {
+		sum := sha256.Sum256([]byte(component))
+		component = hex.EncodeToString(sum[:4]) + "-" + component[len(component)-231:]
+		component = finalizeName(component)
+	}
+	return component
 }
 
 // typeExtensions maps response types to an extension for names without one.
@@ -133,6 +152,21 @@ func buildName(u *url.URL, n nameOptions, disposition, contentType string) (stri
 		sum := sha256.Sum256([]byte("?" + u.RawQuery))
 		extension := nameExtension(base)
 		base = strings.TrimSuffix(base, extension) + "-q" + hex.EncodeToString(sum[:6]) + extension
+	}
+	if n.directories {
+		parts := []string{treeComponent(host)}
+		for _, raw := range strings.Split(escaped[:split], "/") {
+			if raw == "" {
+				continue
+			}
+			segment, err := url.PathUnescape(raw)
+			if err != nil {
+				return "", errors.New("invalid URL directory")
+			}
+			parts = append(parts, treeComponent(segment))
+		}
+		parts = append(parts, treeComponent(base))
+		return filepath.Join(parts...), nil
 	}
 
 	var parts []string

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"io"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -21,6 +22,12 @@ func TestBuildName(t *testing.T) {
 		{"keep path with host", "https://cdn.example.com/assets/js/app.js", nameOptions{preserve: true, keepPath: true}, "", "", "cdn.example.com-assets-js-app.js"},
 		{"preserve includes path", "https://app.example.com/static/js/vendor/osinfo.js", nameOptions{preserve: true}, "", "", "app.example.com-static-js-vendor-osinfo.js"},
 		{"preserve extensionless", "https://example.com/api/data", nameOptions{preserve: true}, "", "", "example.com-api-data"},
+		{"directory tree", "https://cdn.example.com/assets/js/app.js", nameOptions{preserve: true, directories: true}, "", "", filepath.Join("cdn.example.com", "assets", "js", "app.js")},
+		{"directory query", "https://cdn.example.com/assets/main.123.js?version=2", nameOptions{preserve: true, directories: true}, "", "", filepath.Join("cdn.example.com", "assets", "main.123-qd99d8af6a581.js")},
+		{"directory disposition", "https://example.com/get.php", nameOptions{preserve: true, directories: true}, `attachment; filename="report.pdf"`, "", filepath.Join("example.com", "report.pdf")},
+		{"directory root page", "https://example.com/", nameOptions{preserve: true, directories: true}, "", "text/html", filepath.Join("example.com", "index.html")},
+		{"directory unsafe segments", "https://example.com/%2e%2e/%2Ffoo/con.txt", nameOptions{preserve: true, directories: true}, "", "", filepath.Join("example.com", "_", "-foo", "_con.txt")},
+		{"directory port", "https://example.com:8443/assets/app.js", nameOptions{preserve: true, directories: true}, "", "", filepath.Join("example.com-8443", "assets", "app.js")},
 		{"keep path skips dot segments", "https://example.com/a/../b/./app.js", nameOptions{keepPath: true}, "", "", "a-b-app.js"},
 		{"keep path root", "https://example.com/", nameOptions{keepPath: true}, "", "", "download"},
 		{"keep path directory page", "https://example.com/docs/", nameOptions{keepPath: true}, "", "text/html", "docs-index.html"},
@@ -47,6 +54,22 @@ func TestBuildName(t *testing.T) {
 				t.Fatalf("got %q, %v; want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestDirectoryModeShortensEachLongComponent(t *testing.T) {
+	long := strings.Repeat("a", 300)
+	name, err := buildName(mustURL(t, "https://example.com/"+long+"/app.js"), nameOptions{preserve: true, directories: true}, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(name, string(filepath.Separator))
+	if len(parts) != 3 || parts[0] != "example.com" || len(parts[1]) != 240 || parts[2] != "app.js" {
+		t.Fatalf("invalid shortened path: %q", name)
+	}
+	other, err := buildName(mustURL(t, "https://example.com/"+strings.Repeat("b", 300)+"/app.js"), nameOptions{preserve: true, directories: true}, "", "")
+	if err != nil || name == other {
+		t.Fatalf("long paths collided: %q, %q, %v", name, other, err)
 	}
 }
 

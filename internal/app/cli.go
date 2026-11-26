@@ -20,19 +20,19 @@ func (s *stringList) String() string         { return strings.Join(*s, ", ") }
 func (s *stringList) Set(value string) error { *s = append(*s, value); return nil }
 
 type options struct {
-	urls, lists                                 stringList
-	output                                      string
-	preserve, basename, crawl, preview          bool
-	keepPath, subdomains, sitemap               bool
-	allowHosts                                  []string
-	manifestPath                                string
-	manifest                                    *manifest
-	dedup                                       string
-	extensions, exclusions                      []string
-	timeout                                     time.Duration
-	depth, maxURLs                              int
-	quiet, verbose, noProgress, followRedirects bool
-	ui                                          *runUI
+	urls, lists                                     stringList
+	output                                          string
+	preserve, basename, directories, crawl, preview bool
+	keepPath, subdomains, sitemap                   bool
+	allowHosts                                      []string
+	manifestPath                                    string
+	manifest                                        *manifest
+	dedup                                           string
+	extensions, exclusions                          []string
+	timeout                                         time.Duration
+	depth, maxURLs                                  int
+	quiet, verbose, noProgress, followRedirects     bool
+	ui                                              *runUI
 }
 
 func parseOptions(args []string, out io.Writer) (options, error) {
@@ -45,6 +45,7 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	f.StringVar(&o.output, "o", ".", "output directory (created if needed)")
 	f.BoolVar(&o.preserve, "p", false, "use the default hostname-and-path filename, for example example.com-assets-app.js")
 	f.BoolVar(&o.basename, "basename", false, "save only the URL filename, without its hostname or parent path")
+	f.BoolVar(&o.directories, "directories", false, "save under hostname and URL path directories, for example example.com/assets/app.js")
 	f.BoolVar(&o.keepPath, "keep-path", false, "include the URL path without the hostname, for example assets-js-app.js")
 	f.StringVar(&allowHosts, "allow-host", "", "comma-separated extra hosts a crawl may visit, for example cdn.example.com or *.example.com")
 	f.StringVar(&o.manifestPath, "manifest", "", "append a CSV (or .jsonl) record of every URL, saved file and hash to this file")
@@ -56,7 +57,7 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	f.StringVar(&exclusions, "ex", "", "comma-separated extensions to exclude, for example .css,.map (overrides -e)")
 	f.BoolVar(&o.preview, "name", false, "preview preferred filenames without network requests (numbers chosen when saving)")
 	f.DurationVar(&o.timeout, "timeout", 2*time.Minute, "timeout per request, including its body")
-	f.IntVar(&o.depth, "depth", 3, "maximum crawl link depth; seed is depth 0")
+	f.IntVar(&o.depth, "depth", 5, "maximum crawl link depth; seed is depth 0")
 	f.IntVar(&o.maxURLs, "max-urls", 500, "maximum unique URLs scheduled per crawl seed (excluding redirects)")
 	f.BoolVar(&o.followRedirects, "fr", true, "follow redirects (use -fr=false to disable)")
 	f.BoolVar(&o.quiet, "quiet", false, "only show errors and the final summary")
@@ -114,6 +115,9 @@ func parseOptions(args []string, out io.Writer) (options, error) {
 	}
 	if o.basename && (o.preserve || o.keepPath) {
 		return o, errors.New("--basename cannot be combined with -p or --keep-path")
+	}
+	if o.directories && (o.basename || o.preserve || o.keepPath) {
+		return o, errors.New("--directories cannot be combined with -p, --basename or --keep-path")
 	}
 	if strings.TrimSpace(o.output) == "" {
 		return o, errors.New("output directory cannot be empty")
@@ -418,7 +422,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer, client *h
 			continue
 		}
 		summary.recordSave(result.duplicate, result.size)
-		o.manifest.addSaved(target, result.finalURL, result.path, result.size, result.duplicate, result.digest)
+		o.manifest.addSaved(target, result.finalURL, o.output, result.path, result.size, result.duplicate, result.digest)
 		o.ui.save(result.path, result.size, result.duplicate)
 		o.ui.finish(&summary)
 	}

@@ -11,6 +11,9 @@ gofilegrab -u 'https://cdn.example.com/assets/main.123.js'
 
 gofilegrab --basename -u 'https://cdn.example.com/assets/main.123.js'
 # main.123.js
+
+gofilegrab --directories -u 'https://cdn.example.com/assets/main.123.js'
+# cdn.example.com/assets/main.123.js
 ```
 
 ## Build and install
@@ -49,18 +52,19 @@ gofilegrab [options] [URL ...]
 | `-o DIR` | Output directory, created if needed. Defaults to the current directory. |
 | `-p` | Explicitly use the default hostname-and-path filename: `cdn.example.com-assets-main.js`. URLs with queries get a short hash before the extension; query values stay out of filenames. |
 | `--basename` | Save only the URL filename without its hostname or parent path. If another file already has that name and different content, append a number before the extension. Cannot be combined with `-p` or `--keep-path`. |
+| `--directories` | Save under hostname and URL path folders, for example `cdn.example.com/assets/main.js`. Cannot be combined with `-p`, `--basename`, or `--keep-path`. |
 | `--keep-path` | Include the URL path without the hostname, for example `assets-js-app.js`. Very long names are shortened to 240 bytes with a short hash prefix. |
-| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with source-aware filenames and the whole output directory with `--basename` or `--keep-path`. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names. |
+| `--dedup auto\|name\|all` | Choose duplicate scope. `auto` (default) checks the requested name family with source-aware filenames and the whole output directory with `--basename` or `--keep-path`. `name` checks the requested name family, keeping equal content under distinct source names. `all` skips equal content even across different names in the destination directory. With `--directories`, comparison stays within each hostname/path folder. |
 | `--crawl` | Discover linked pages and file references on each starting website. The starting host and its `www` or non-`www` twin are always in scope. |
 | `--allow-host cdn.example.net,*.example.org` | Let a crawl also visit these hosts, for example a CDN. `*.example.org` matches `example.org` and its subdomains. Requires `--crawl`. |
 | `--subdomains` | Let a crawl visit any subdomain of the starting host. Requires `--crawl`. |
 | `--sitemap` | Also read `/sitemap.xml` on each starting website, following sitemap indexes (up to 10 files). Its URLs count as depth 1 and follow the same scope, extension and `--max-urls` rules. A missing sitemap prints a note and is not a failure. Needs `--depth 1` or more. Requires `--crawl`. |
-| `--manifest FILE` | Append a record of every URL to `FILE`. Columns: `url`, `final_url` (after redirects), `file`, `size`, `sha256`, `status` (`saved`, `duplicate`, `failed`), `error`. A name ending in `.jsonl` or `.ndjson` writes JSON Lines instead. The file is created if missing and never overwritten; a CSV header is written only to an empty file. Spreadsheet formulas are neutralised with a leading `'`. Cannot be combined with `-name`. |
+| `--manifest FILE` | Append a record of every URL to `FILE`. Columns: `url`, `final_url` (after redirects), `file` (relative to the output directory), `size`, `sha256`, `status` (`saved`, `duplicate`, `failed`), `error`. A name ending in `.jsonl` or `.ndjson` writes JSON Lines instead. The file is created if missing and never overwritten; a CSV header is written only to an empty file. Spreadsheet formulas are neutralised with a leading `'`. Cannot be combined with `-name`. |
 | `-e .js,.html` | Save only the selected extensions. Case-insensitive; leading dots are optional. Defaults to all extensions. |
 | `-ex .css,.map` | Exclude selected extensions. Case-insensitive; leading dots are optional. Exclusions override `-e`. |
 | `-name` | Preview preferred direct-download filenames without making network requests. Collision numbers are chosen when saving. Cannot be combined with `--crawl`. |
 | `-timeout 2m` | Timeout for each request including its body. Defaults to two minutes. |
-| `--depth 3` | Maximum crawl link depth. The starting URL is depth zero. |
+| `--depth 5` | Maximum crawl link depth. The starting URL is depth zero. |
 | `--max-urls 500` | Maximum unique URLs scheduled per crawl seed, including the seed. Redirect hops are counted separately. |
 | `-fr`, `-fr=false` | Follow redirects (default: on). Use `-fr=false` to stop at a redirect. Crawl scope and HTTPS protections still apply. |
 | `-q`, `--quiet` | Show errors and the final summary only. |
@@ -183,6 +187,17 @@ gofilegrab -name -u 'https://example.com/assets/app.js?v=2'
 gofilegrab -timeout 5m -u 'https://example.com/assets/app.js'
 ```
 
+Save into hostname and URL path folders:
+
+```bash
+gofilegrab -u example.com --crawl -e .js --directories -o ./downloads
+```
+
+For example, `https://example.com/assets/app.js` becomes
+`downloads/example.com/assets/app.js`. Preview mode shows the preferred path
+without creating directories. Saved-file messages and manifests show paths
+relative to the output directory.
+
 For a URL with sensitive query values, use a hidden prompt or protected input file
 to keep it out of shell history and process arguments:
 
@@ -207,7 +222,7 @@ unset download_url
 - Extension matching uses the URL path and ignores queries/fragments. When
   `.html` or `.htm` is selected, extensionless responses identified as HTML are
   also saved. An HTML response at `/` uses `index.html` as its basename.
-- Crawls sequentially with a default depth of 3 and budget of 500 URLs per seed.
+- Crawls sequentially with a default depth of 5 and budget of 500 URLs per seed.
   A shared visited set prevents repeat visits across seeds. Limit messages are
   printed when the URL budget excludes discovered links.
 - Limits each HTML page to 8 MiB, including decompressed HTML, and removes failed
@@ -229,9 +244,11 @@ omitted. By default, the lowercase hostname (dots kept), any explicitly
 supplied port, and the URL path are joined with dashes:
 `<hostname>-<port>-<path>-<file>`. `-p` selects this default explicitly.
 `--basename` omits the hostname and parent directories; `--keep-path` keeps
-the path without the hostname. With source-aware naming, a query adds `-q` and
-twelve hexadecimal characters before the file extension. The hash distinguishes query variants
-without writing query values into filenames. Use `--manifest` for the full URL.
+the path without the hostname. `--directories` keeps the hostname and URL path
+as separate folders. With source-aware naming, including `--directories`, a
+query adds `-q` and twelve hexadecimal characters before the file extension.
+The hash distinguishes query variants without writing query values into
+filenames. Use `--manifest` for the full URL.
 
 A server-provided `Content-Disposition` filename replaces the URL basename. An
 HTML page at `/` becomes `index.html`; an extensionless URL such as `/about`
@@ -239,12 +256,14 @@ can become `about.html` when the response is HTML. Filename preview (`-name`)
 cannot see response headers, so it shows only the URL-based name.
 
 Characters outside ASCII letters, digits, dots, underscores, and dashes become
-dashes. Empty or dot/dash-only basenames become `download`. Names longer than 240
-bytes are rejected, except with source-aware naming or `--keep-path`, where the
-start of the path is replaced by a short hash so the name fits. Downloads are
-saved flat in the output directory.
-Windows-reserved names such as `con.txt` get a `_` prefix, and trailing dots
-are removed.
+dashes. Empty or dot/dash-only basenames become `download`. With `--basename`,
+filenames longer than 240 bytes are rejected. Flat source-aware and
+`--keep-path` names are shortened with a hash when their combined name exceeds
+240 bytes. Downloads are saved flat unless `--directories` is set; in that
+mode, each path component is shortened separately when needed. URL-derived
+components are sanitized, and existing symlinks in the folder path are
+rejected. Windows-reserved names such as `con.txt` get a `_` prefix, and
+trailing dots are removed.
 
 Existing files, directories, and symlinks are never replaced. By default,
 GoFileGrab checks only the requested source-aware name and its numbered
@@ -255,6 +274,8 @@ across the whole output directory, including files from earlier runs.
 whole-directory checking. When content is skipped, it prints
 `[SKIP] Same content as main.js` using the existing file's name.
 A duplicate is a successful result and does not stop the crawl or other inputs.
+With `--directories`, both duplicate modes check the destination folder only;
+equal content under another host or path keeps its own file.
 
 For different content, GoFileGrab uses the first available numbered name:
 `main.js`, `main-1.js`, `main-2.js`, and so on. The number is inserted before the final

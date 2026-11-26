@@ -83,11 +83,15 @@ func (m *manifest) add(e manifestEntry) {
 	m.err = m.csv.Error()
 }
 
-func (m *manifest) addSaved(requested, final *url.URL, path string, n int64, duplicate bool, digest []byte) {
+func (m *manifest) addSaved(requested, final *url.URL, outputDir, path string, n int64, duplicate bool, digest []byte) {
 	if m == nil {
 		return
 	}
-	entry := manifestEntry{URL: requested.String(), File: filepath.Base(path), Size: n, SHA256: hex.EncodeToString(digest), Status: "saved"}
+	relative, err := filepath.Rel(outputDir, path)
+	if err != nil || !filepath.IsLocal(relative) {
+		relative = filepath.Base(path)
+	}
+	entry := manifestEntry{URL: requested.String(), File: filepath.ToSlash(relative), Size: n, SHA256: hex.EncodeToString(digest), Status: "saved"}
 	if final != nil && final.String() != entry.URL {
 		entry.FinalURL = final.String()
 	}

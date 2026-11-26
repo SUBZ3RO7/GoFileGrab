@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -20,7 +21,9 @@ type runUI struct {
 	mu                              sync.Mutex
 	out                             io.Writer
 	stdout, stderr                  io.Writer
+	outputDir                       string
 	enabled, active, quiet, verbose bool
+	directories                     bool
 	state                           progressState
 	frame                           int
 	stop, done                      chan struct{}
@@ -47,7 +50,7 @@ func (w *progressWriter) Write(data []byte) (int, error) {
 }
 
 func newRunUI(stdout, stderr io.Writer, o options, queued int) *runUI {
-	p := &runUI{out: stderr, quiet: o.quiet, verbose: o.verbose, state: progressState{phase: "Starting", queued: queued}, stop: make(chan struct{}), done: make(chan struct{})}
+	p := &runUI{out: stderr, quiet: o.quiet, verbose: o.verbose, outputDir: o.output, directories: o.directories, state: progressState{phase: "Starting", queued: queued}, stop: make(chan struct{}), done: make(chan struct{})}
 	p.stdout = &progressWriter{stdout, p}
 	p.stderr = &progressWriter{stderr, p}
 	p.enabled = terminalOutput(stderr) && !o.quiet && !o.noProgress
@@ -119,7 +122,13 @@ func (p *runUI) finish(s *runSummary) {
 }
 func (p *runUI) save(path string, n int64, duplicate bool) {
 	if !p.quiet {
-		reportSave(p.stdout, path, n, duplicate)
+		name := filepath.Base(path)
+		if p.directories {
+			if relative, err := filepath.Rel(p.outputDir, path); err == nil && filepath.IsLocal(relative) {
+				name = filepath.ToSlash(relative)
+			}
+		}
+		reportSave(p.stdout, name, n, duplicate)
 	}
 }
 func (p *runUI) failure(label string, err error) { printFailure(p.stderr, label, err) }

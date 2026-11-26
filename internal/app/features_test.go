@@ -78,6 +78,7 @@ func TestHelpAndPreviewDoNotRequest(t *testing.T) {
 			"gofilegrab -u example.com --crawl -e .js",
 			"gofilegrab -l list.txt --crawl -e .js",
 			"gofilegrab -u example.com/assets/app.js --basename",
+			"gofilegrab -u example.com/assets/app.js --directories",
 		} {
 			if !strings.Contains(out.String(), text) {
 				t.Errorf("help missing %s", text)
@@ -127,11 +128,19 @@ func TestInputListsAndRepeatedURLs(t *testing.T) {
 	}
 }
 
+func TestDefaultCrawlDepthIsFive(t *testing.T) {
+	o, err := parseOptions([]string{"--crawl", "-u", "example.com"}, io.Discard)
+	if err != nil || o.depth != 5 {
+		t.Fatalf("default depth = %d, %v", o.depth, err)
+	}
+}
+
 func TestInvalidInputFailsBeforeNetwork(t *testing.T) {
 	client, requests := fixtureClient(t, nil)
 	for _, args := range [][]string{
 		{}, {"--crawl", "-name", "-u", "example.com"}, {"-timeout", "0s", "-u", "example.com"},
 		{"--basename", "-p", "-u", "example.com"}, {"--basename", "--keep-path", "-u", "example.com"},
+		{"--directories", "-p", "-u", "example.com"}, {"--directories", "--basename", "-u", "example.com"}, {"--directories", "--keep-path", "-u", "example.com"},
 		{"-depth", "-1", "-u", "example.com"}, {"-max-urls", "0", "-u", "example.com"},
 		{"-e", ".js,,.html", "-u", "example.com"}, {"-e", "../js", "-u", "example.com"},
 		{"-ex", ".css,,.map", "-u", "example.com"}, {"-ex", "../css", "-u", "example.com"},

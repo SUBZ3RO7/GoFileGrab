@@ -94,8 +94,61 @@ func downloadNamed(client *http.Client, u *url.URL, dir string, naming nameOptio
 	if err != nil {
 		return savedFile{}, err
 	}
-	path, n, duplicate, digest, err := saveBodyDigestWithMode(resp.Body, filepath.Join(dir, name), dedup)
+	path, n, duplicate, digest, err := saveNamedBody(resp.Body, dir, name, dedup)
 	return savedFile{path, n, duplicate, digest, resp.Request.URL}, err
+}
+
+// openNamedDirectory creates URL-derived directories one component at a time.
+// A root handle confines traversal to the requested output directory, and
+// existing symlinks or non-directories are rejected before each descent.
+func openNamedDirectory(outputDir, relativeDir string) (*os.Root, error) {
+	if !filepath.IsLocal(relativeDir) {
+		return nil, errors.New("invalid destination directory")
+	}
+	root, err := os.OpenRoot(outputDir)
+	if err != nil {
+		return nil, errors.New("cannot open output directory")
+	}
+	for _, part := range strings.Split(relativeDir, string(filepath.Separator)) {
+		if part == "." {
+			continue
+		}
+		info, err := root.Lstat(part)
+		if errors.Is(err, os.ErrNotExist) {
+			if err := root.Mkdir(part, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+				root.Close()
+				return nil, errors.New("cannot create destination directory")
+			}
+			info, err = root.Lstat(part)
+		}
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			root.Close()
+			return nil, errors.New("destination path contains a symlink or non-directory")
+		}
+		next, err := root.OpenRoot(part)
+		root.Close()
+		if err != nil {
+			return nil, errors.New("cannot open destination directory")
+		}
+		root = next
+	}
+	return root, nil
+}
+
+func saveNamedBody(body io.Reader, outputDir, relativeName string, mode dedupMode) (string, int64, bool, []byte, error) {
+	if !filepath.IsLocal(relativeName) {
+		return "", 0, false, nil, errors.New("invalid destination filename")
+	}
+	outputPath := filepath.Join(outputDir, relativeName)
+	if filepath.Dir(relativeName) == "." {
+		return saveBodyDigestWithMode(body, outputPath, mode)
+	}
+	root, err := openNamedDirectory(outputDir, filepath.Dir(relativeName))
+	if err != nil {
+		return "", 0, false, nil, err
+	}
+	defer root.Close()
+	return saveBodyDigestInRoot(body, root, outputPath, mode)
 }
 
 func numberedPath(outputPath string, number int) (string, error) {
@@ -144,6 +197,10 @@ func saveBodyDigestWithMode(body io.Reader, outputPath string, mode dedupMode) (
 		return "", 0, false, nil, errors.New("cannot open destination directory")
 	}
 	defer root.Close()
+	return saveBodyDigestInRoot(body, root, outputPath, mode)
+}
+
+func saveBodyDigestInRoot(body io.Reader, root *os.Root, outputPath string, mode dedupMode) (string, int64, bool, []byte, error) {
 	tempName := ".gofilegrab-" + rand.Text() + ".part"
 	tmp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {

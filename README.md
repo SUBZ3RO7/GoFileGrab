@@ -11,8 +11,7 @@ website to crawl. By default, it saves
 
 - Downloads files from individual URLs, URL lists, or a website crawl.
 - Filters downloads by file extension.
-- Preserves hostnames and URL paths in filenames so files are easy to trace to
-  their source.
+- Preserves hostnames and URL paths so files are easy to trace to their source.
 - Avoids overwriting existing files and detects duplicate content.
 - Can record the full URL for each saved file in a manifest.
 
@@ -51,6 +50,9 @@ gofilegrab -l list.txt --crawl -e .js --manifest sources.csv -o downloads
 
 # Save only the URL filename: app.js.
 gofilegrab -u https://example.com/assets/app.js --basename -o downloads
+
+# Save under hostname and URL path folders: downloads/example.com/assets/app.js.
+gofilegrab -u https://example.com/assets/app.js --directories -o downloads
 ```
 
 Options may go before or after URLs. URLs without a scheme use HTTPS.
@@ -67,6 +69,7 @@ replace them with real targets before downloading.
 | `-o DIR` | Output directory; defaults to the current directory. |
 | `-p` | Explicitly use the default hostname-and-path naming. Query variants get a short hash. |
 | `--basename` | Save only the URL filename, such as `app.js`. Different content with the same name is numbered. |
+| `--directories` | Save under hostname and URL path folders, such as `example.com/assets/app.js`. |
 | `--keep-path` | Include the URL path without the hostname: `assets-js-app.js`. |
 | `--dedup auto\|name\|all` | Duplicate scope. `auto` checks each source-aware name separately, or the whole directory with `--basename` or `--keep-path`. |
 | `--crawl` | Discover static HTML links and file references on the starting website. |
@@ -77,7 +80,7 @@ replace them with real targets before downloading.
 | `-e .js,.html` | Save only these extensions. |
 | `-ex .css,.map` | Exclude these extensions; overrides `-e`. |
 | `-fr=false` | Stop at redirects; following redirects is enabled by default. |
-| `--depth N` | Crawl depth; defaults to `3`. |
+| `--depth N` | Crawl depth; defaults to `5`. |
 | `--max-urls N` | URL budget per crawl seed; defaults to `500`. |
 | `--timeout 30s` | Per-request timeout; defaults to `2m`. |
 | `--name` | Preview direct-download filenames without requests. |

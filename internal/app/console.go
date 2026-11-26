@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -66,8 +65,9 @@ func printHelp(out io.Writer, color bool) {
 	option("-o DIR", "Output directory (default: current directory)")
 	option("-p", "Use hostname and path (default)")
 	option("--basename", "Use only the filename; number collisions")
+	option("--directories", "Save under hostname and URL path folders")
 	option("--keep-path", "Use the URL path without the hostname")
-	option("--dedup MODE", "auto, name (per source), or all (whole directory)")
+	option("--dedup MODE", "auto, name, or all (within destination folder)")
 	option("--manifest FILE", "Append URL-to-file records as CSV or JSON Lines")
 	option("--name", "Preview filenames without downloading")
 	section("CRAWL")
@@ -75,7 +75,7 @@ func printHelp(out io.Writer, color bool) {
 	option("--allow-host H,...", "Add crawl hosts, e.g. cdn.example.com or *.example.com")
 	option("--sitemap", "Also read /sitemap.xml to find pages")
 	option("--subdomains", "Let a crawl visit subdomains of the starting host")
-	option("--depth N", "Maximum link depth (default: 3)")
+	option("--depth N", "Maximum link depth (default: 5)")
 	option("--max-urls N", "URLs per seed, excluding redirects (default: 500)")
 	section("REQUESTS & OUTPUT")
 	option("--timeout TIME", "Request timeout, e.g. 30s or 5m (default: 2m)")
@@ -90,6 +90,7 @@ func printHelp(out io.Writer, color bool) {
 		{"Crawl a site for JavaScript", "gofilegrab -u example.com --crawl -e .js"},
 		{"Crawl sites from a URL list", "gofilegrab -l list.txt --crawl -e .js"},
 		{"Save without the hostname or path", "gofilegrab -u example.com/assets/app.js --basename"},
+		{"Save using hostname and path folders", "gofilegrab -u example.com/assets/app.js --directories"},
 	} {
 		if i > 0 {
 			fmt.Fprintln(out)
@@ -135,7 +136,7 @@ func formatBytes(n int64) string {
 }
 
 func displayFilename(path string) string {
-	name := filepath.Base(path)
+	name := path
 	// Existing files found by deduplication can have names we did not create.
 	// Escape invisible characters so filenames cannot inject terminal controls.
 	for _, r := range name {
