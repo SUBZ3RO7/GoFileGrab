@@ -16,7 +16,7 @@ website to crawl. By default, it saves
 - Avoids overwriting existing files and detects duplicate content.
 - Can record the full URL for each saved file in a manifest.
 
-## Install
+## Installation
 
 With Go 1.26 or later:
 
@@ -58,7 +58,7 @@ Quote URLs containing shell characters such as `&`. The
 [sample URL list](examples/urls.txt) shows the input format with reserved domains;
 replace them with real targets before downloading.
 
-## Main options
+## Usage
 
 | Option | Purpose |
 | --- | --- |
